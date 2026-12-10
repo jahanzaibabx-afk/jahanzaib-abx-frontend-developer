@@ -6,6 +6,18 @@ const RESUME_PDF_URL = '/resume/jahanzaib_ahmad_resume.pdf'
 const RESUME_FILENAME = 'jahanzaib_ahmad_resume.pdf'
 const GMAIL_COMPOSE_URL = 'https://mail.google.com/mail/?view=cm&fs=1&to=jahanzaibabx%40gmail.com'
 const LINKEDIN_PROFILE_URL = 'https://www.linkedin.com/in/jahanzaib-abx-8b21a5455'
+const PORTFOLIO_INTRO_KEY = 'portfolio-intro-played'
+
+function shouldPlayPortfolioIntro() {
+  try {
+    const hasPlayed = window.sessionStorage.getItem(PORTFOLIO_INTRO_KEY) === 'true'
+    const navigationType = window.performance.getEntriesByType('navigation')[0]?.type
+    return !hasPlayed || navigationType !== 'reload'
+  } catch (error) {
+    console.warn('Could not read the portfolio intro state:', error)
+    return false
+  }
+}
 
 function BrandMark({ compact = false }) {
   return (
@@ -128,6 +140,44 @@ function ResumeDownloadButton() {
   )
 }
 
+function PortfolioIntro({ onComplete }) {
+  const dialogRef = useRef(null)
+
+  useEffect(() => {
+    const dialog = dialogRef.current
+    if (dialog && !dialog.open) dialog.showModal()
+  }, [])
+
+  return (
+    <dialog
+      ref={dialogRef}
+      className="portfolio-intro"
+      aria-labelledby="portfolio-intro-title"
+      aria-describedby="portfolio-intro-message"
+      tabIndex={-1}
+    >
+      <div className="portfolio-intro__content">
+        <BrandMark compact />
+        <h1 id="portfolio-intro-title">Welcome to my portfolio</h1>
+        <p id="portfolio-intro-message" role="status">Loading your experience</p>
+        <div className="portfolio-intro__route" aria-hidden="true">
+          <span className="portfolio-intro__track" />
+          <span className="portfolio-intro__progress" />
+          <span className="portfolio-intro__train" onAnimationEnd={onComplete}>
+            <svg viewBox="0 0 76 40">
+              <path d="M6 8h39c11 0 19 6 25 16l5 5v3H6a5 5 0 0 1-5-5V13a5 5 0 0 1 5-5Z" />
+              <path className="portfolio-intro__window" d="M9 13h10v8H9zm14 0h10v8H23zm14 0h8c5 0 9 3 12 8H37z" />
+              <path className="portfolio-intro__front" d="M58 25h10l6 4v3H58z" />
+              <circle cx="17" cy="33" r="3" />
+              <circle cx="57" cy="33" r="3" />
+            </svg>
+          </span>
+        </div>
+      </div>
+    </dialog>
+  )
+}
+
 const projects = [
   {
     number: '01',
@@ -175,8 +225,31 @@ const services = [
 function App() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [activeSection, setActiveSection] = useState('home')
+  const [isIntroPlaying, setIsIntroPlaying] = useState(shouldPlayPortfolioIntro)
+  const [isPageBlurVisible, setIsPageBlurVisible] = useState(false)
   const menuButtonRef = useRef(null)
   const pointerGlowRef = useRef(null)
+
+  useEffect(() => {
+    const handlePageShow = (event) => {
+      if (event.persisted) {
+        setIsPageBlurVisible(false)
+        setIsIntroPlaying(true)
+      }
+    }
+
+    window.addEventListener('pageshow', handlePageShow)
+    return () => window.removeEventListener('pageshow', handlePageShow)
+  }, [])
+
+  useEffect(() => {
+    if (!isIntroPlaying) return
+    try {
+      window.sessionStorage.setItem(PORTFOLIO_INTRO_KEY, 'true')
+    } catch (error) {
+      console.warn('Could not save the portfolio intro state:', error)
+    }
+  }, [isIntroPlaying])
 
   useEffect(() => {
     const observer = new IntersectionObserver(
@@ -272,6 +345,10 @@ function App() {
   }, [])
 
   const closeMenu = () => setMenuOpen(false)
+  const completeIntro = () => {
+    setIsIntroPlaying(false)
+    setIsPageBlurVisible(true)
+  }
 
   const navItems = [
     ['home', 'Home'],
@@ -286,6 +363,14 @@ function App() {
     <>
       <a className="skip-link" href="#main-content">Skip to main content</a>
       <div ref={pointerGlowRef} className="pointer-glow" aria-hidden="true" />
+      {isIntroPlaying && <PortfolioIntro onComplete={completeIntro} />}
+      {isPageBlurVisible && (
+        <div
+          className="page-blur-reveal"
+          aria-hidden="true"
+          onAnimationEnd={() => setIsPageBlurVisible(false)}
+        />
+      )}
       <header className="site-header">
         <div className="header-inner">
           <a className="brand-link" href="#home" aria-label="Jahanzaib ABX — return home" onClick={closeMenu}>
